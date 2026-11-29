@@ -1,0 +1,358 @@
+\documentclass[12pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[brazil]{babel}
+\usepackage{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{hyperref}
+\usepackage{setspace}
+\usepackage{indentfirst}
+\usepackage{caption}
+\usepackage{float}
+
+\geometry{margin=2.5cm}
+\onehalfspacing
+\hypersetup{hidelinks}
+\captionsetup{font=small,skip=6pt}
+
+\title{Sistema inteligente para análise e classificação de padrões em citologia de mama}
+\author{Brayan Alexsander Caldeira de Oliveira \\ Sistemas de Informação -- 8º período \\ Centro Universitário Salesiano -- UniSales}
+\date{Vitória, novembro de 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\noindent
+Este trabalho implementa um sistema de classificação de lesões de mama a partir de atributos morfológicos extraídos de imagens de punção aspirativa por agulha fina. A base utilizada é a Breast Cancer Wisconsin (Diagnostic), com 569 exames e 30 atributos numéricos, sem valores ausentes. Depois de uma análise exploratória, os dados foram padronizados e projetados por PCA e LDA. Foram comparados três paradigmas: regressão logística com regularização L2, K-Means e uma rede MLP. No conjunto de teste, a regressão logística obteve acurácia de 0,965, recall de 0,976 para a classe maligna e um único falso negativo. A MLP chegou a resultado próximo e o K-Means recuperou parte da estrutura das classes, com concordância menor. O texto discute o efeito do pré-processamento, o perfil do erro e os limites éticos de um protótipo acadêmico que não pode ser usado como diagnóstico.
+\end{abstract}
+
+\section{Introdução}
+
+O câncer de mama é, excluídos os tumores de pele não melanoma, o câncer mais incidente entre mulheres no Brasil. O Instituto Nacional de Câncer estima 78.610 casos novos por ano no triênio 2026--2028, com risco de 71,57 casos por 100 mil mulheres \cite{inca}. Quando a lesão é investigada cedo, o prognóstico tende a ser favorável, e por isso métodos que apoiem a leitura de exames continuam relevantes.
+
+Uma das etapas dessa investigação é a punção aspirativa por agulha fina. A imagem digitalizada do material mostra núcleos celulares cujo tamanho, contorno e textura diferem, em média, entre quadros benignos e malignos. Street, Wolberg e Mangasarian mostraram que é possível resumir cada imagem em um vetor numérico e separar as duas classes com um classificador linear \cite{street1993,mangasarian1995}. A base resultante, conhecida como Breast Cancer Wisconsin (Diagnostic), tornou-se um conjunto clássico de reconhecimento de padrões \cite{uci}.
+
+O problema tratado aqui é binário: dado o vetor de 30 atributos nucleares de um exame, estimar se o diagnóstico associado é maligno ou benigno. O objetivo geral é percorrer o ciclo de um sistema de aprendizado de máquina, da aquisição dos dados à comparação crítica de modelos, e não propor uma ferramenta clínica. Em particular, interessa observar se um modelo supervisionado interpretável, um agrupamento que não vê o rótulo e uma rede neural simples contam histórias compatíveis sobre o mesmo conjunto.
+
+\section{Trabalhos relacionados}
+
+A extração das características usadas neste projeto está descrita por Street, Wolberg e Mangasarian \cite{street1993}. Para cada núcleo, calculam-se dez grandezas, entre elas raio, textura, perímetro, área, suavidade, compacidade, concavidade, pontos côncavos, simetria e dimensão fractal. A base final guarda a média, o erro padrão e o pior valor de cada grandeza, este último definido como a média dos três maiores núcleos, totalizando 30 atributos. No relato original, um plano de separação em um subespaço de três atributos alcançou acurácia estimada de 97,5\% em validação cruzada repetida, e as classes foram descritas como linearmente separáveis quando se usam todos os atributos \cite{uci,mangasarian1995}.
+
+Esse histórico condiciona a leitura de qualquer resultado novo. Acurácia acima de 95\% neste conjunto é o comportamento esperado de um classificador bem ajustado, não uma evidência de avanço clínico. Trabalhos posteriores passaram a usar a mesma base como banco de prova para regressão logística, máquinas de vetores de suporte, árvores e redes neurais \cite{faceli,bishop}. A comparação justa, portanto, não é com um exame real brasileiro, e sim entre paradigmas treinados sob o mesmo protocolo.
+
+Do ponto de vista dos métodos, a análise de componentes principais resume variáveis correlacionadas \cite{jolliffe}, e a análise discriminante linear de Fisher busca a direção que separa classes \cite{fisher}. A regressão logística estima a probabilidade da classe a partir de uma combinação linear regularizada \cite{hosmer}. O K-Means particiona o espaço sem usar rótulos \cite{macqueen}, e o coeficiente de silhueta ajuda a julgar se os grupos estão coesos \cite{rousseeuw}. A perceptron de múltiplas camadas aproxima funções não lineares por composições de neurônios \cite{rumelhart}. A avaliação segue a prática de separar treino e teste, estimar o erro por validação cruzada \cite{kohavi} e, em classificação, olhar além da acurácia, com precisão, recall, F1 e curva ROC \cite{fawcett}.
+
+\section{Metodologia}
+
+\subsection{Base de dados}
+
+A base foi carregada pela distribuição do scikit-learn, que reproduz o arquivo do repositório da UCI \cite{pedregosa,uci}. São 569 instâncias, 212 malignas (37,3\%) e 357 benignas (62,7\%), e 30 atributos reais. Não há identificador de paciente na versão usada, nem idade, raça, unidade de saúde ou data do exame. Também não há valores ausentes nem atributos categóricos, então não foi necessário imputar dados nem aplicar codificação. A Figura~\ref{fig:classes} mostra o desbalanceamento, moderado, mas suficiente para que a acurácia sozinha favoreça a classe benigna.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.72\textwidth]{figuras/01_distribuicao_classes.png}
+    \caption{Distribuição dos diagnósticos na base completa.}
+    \label{fig:classes}
+\end{figure}
+
+Os atributos descrevem a morfologia nuclear, não a imagem bruta. Raio, perímetro e área medem o tamanho do núcleo por fórmulas diferentes e, por construção, caminham juntos. A textura é o desvio-padrão dos níveis de cinza; a concavidade e os pontos côncavos descrevem irregularidade do contorno. Essa origem única é a principal fonte de viés do estudo: os exames vêm de um centro universitário norte-americano, foram digitalizados no início dos anos 1990 e não representam a população, os equipamentos nem o fluxo de laudos do Brasil.
+
+\subsection{Análise exploratória}
+
+A correlação de cada atributo com um indicador de malignidade (1 para maligno, 0 para benigno) aponta, nesta ordem, piores pontos côncavos (0,794), pior perímetro (0,783), pontos côncavos médios (0,777) e pior raio (0,776). Os boxplots da Figura~\ref{fig:box} mostram a mesma tendência: lesões malignas têm núcleos maiores e contornos mais irregulares, com sobreposição visível nas caudas. Essa sobreposição antecipa os erros do classificador. Não existe um limiar único, em um atributo isolado, que separe as classes sem engano.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{figuras/03_boxplots.png}
+    \caption{Atributos de maior associação com o diagnóstico maligno.}
+    \label{fig:box}
+\end{figure}
+
+A matriz da Figura~\ref{fig:corr} torna explícita a redundância. Há 16 pares com correlação absoluta de pelo menos 0,95. Raio médio e perímetro médio, por exemplo, correlacionam-se a 0,998; pior raio e pior perímetro, a 0,994. Modelos lineares com regularização toleram parte dessa colinearidade, mas a leitura dos coeficientes fica instável se o tamanho do núcleo entra três vezes com nomes diferentes. Esse foi o motivo para aplicar PCA antes de uma das variantes da regressão logística.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.92\textwidth]{figuras/02_correlacao.png}
+    \caption{Correlação de Pearson entre os 30 atributos.}
+    \label{fig:corr}
+\end{figure}
+
+\subsection{Pré-processamento e redução de dimensionalidade}
+
+Os 569 exames foram divididos de forma estratificada em 80\% para treino (455 casos, 170 malignos) e 20\% para teste (114 casos, 42 malignos), com semente 42. Todo transformador foi ajustado só no treino e depois aplicado ao teste. A padronização usou o \textit{z-score}: cada atributo subtraído da média de treino e dividido pelo desvio-padrão de treino. Sem isso, a área, que chega a milhares, dominaria a distância euclidiana do K-Means e os coeficientes da regressão.
+
+O PCA, ajustado nos dados padronizados de treino, mostra que as duas primeiras componentes retêm 63,4\% da variância (44,4\% e 18,9\%). Para reter 95\% são necessárias 10 componentes. A projeção do teste na Figura~\ref{fig:pca} já separa grande parte das classes ao longo da primeira componente, com uma faixa de mistura perto da origem. A LDA, por haver apenas duas classes, produz um único eixo discriminante. O histograma desse eixo no teste (Figura~\ref{fig:lda}) confirma que a direção supervisionada separa os grupos melhor do que o plano não supervisionado do PCA, ainda com alguma sobreposição. Como um único eixo jogaria fora informação útil para a MLP e para o K-Means, a LDA foi usada como ferramenta de visualização, e a redução efetivamente testada na modelagem foi o PCA com 95\% da variância.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.78\textwidth]{figuras/05_pca_2d.png}
+    \caption{Conjunto de teste nas duas primeiras componentes principais.}
+    \label{fig:pca}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.78\textwidth]{figuras/06_lda_1d.png}
+    \caption{Projeção do teste no eixo da análise discriminante linear.}
+    \label{fig:lda}
+\end{figure}
+
+\subsection{Modelos}
+
+A métrica usada para escolher hiperparâmetros foi o F1 da classe maligna, em validação cruzada estratificada de cinco dobras, restrita ao treino. A classe maligna é a positiva do ponto de vista clínico: deixar de apontá-la é o erro mais grave neste contexto. A acurácia entra só como leitura complementar.
+
+O modelo supervisionado obrigatório foi a regressão logística com penalidade L2, \texttt{class\_weight} balanceado e busca do inverso da regularização em \(C \in \{0{,}01;\ 0{,}1;\ 1;\ 10;\ 100\}\). O balanceamento aumenta o peso dos 170 exames malignos de treino, para que a maioria benigna não domine a função de custo. Uma segunda regressão logística idêntica recebeu, antes do classificador, um PCA que preserva 95\% da variância. A comparação isola o efeito da redução, porque o classificador e a grade são os mesmos.
+
+O modelo de deep learning foi uma MLP com ativação ReLU e otimizador Adam, também dentro de um \textit{pipeline} com padronização. A grade variou a arquitetura em uma camada de 32 neurônios, uma camada de 64 e duas camadas (64 e 32), e a regularização L2 em \(10^{-4}\), \(10^{-3}\) e \(10^{-2}\). A MLP do scikit-learn não recebe peso de classe; a preferência pela classe maligna entrou apenas pela métrica da busca. Há, portanto, uma diferença de protocolo em relação à regressão logística, e ela é considerada na discussão.
+
+O modelo não supervisionado foi o K-Means, com 20 inicializações e semente fixa, ajustado nos dados de treino já padronizados. O número de grupos foi varrido de 2 a 8 e julgado pelo coeficiente de silhueta no treino. Para a tarefa, que tem duas categorias clínicas, o agrupamento operacional usa \(k = 2\). Os rótulos de treino só entram depois do ajuste, para nomear cada grupo pela classe majoritária. Esse alinhamento não treina o K-Means; apenas permite ler a matriz de confusão. A qualidade do agrupamento em si é dada pela silhueta, pelo índice de Rand ajustado (ARI) e pela informação mútua normalizada (NMI), estes dois calculados no teste.
+
+\subsection{Métricas}
+
+Para os modelos que produzem probabilidade, registram-se acurácia, precisão, recall e F1 da classe maligna, a área sob a curva ROC dessa classe e a matriz de confusão no teste. O limiar padrão é 0,50 sobre a probabilidade de maligno. Em separado, um limiar alternativo da regressão logística foi escolhido apenas com previsões fora da amostra do treino (\textit{cross\_val\_predict}, cinco dobras). A regra foi: entre os limiares com recall de maligno de pelo menos 95\% no treino, ficar com o de maior precisão. O teste foi consultado uma única vez, depois da escolha.
+
+Para o K-Means, a silhueta responde se os grupos são compactos, e ARI e NMI respondem se esses grupos coincidem com o diagnóstico. A acurácia após o alinhamento é só uma tradução e não deve ser lida como desempenho de um classificador treinado com rótulo.
+
+\section{Resultados e discussão}
+
+\subsection{Modelos supervisionados e rede neural}
+
+A validação cruzada escolheu \(C = 0{,}1\) para as duas regressões logísticas. Para a MLP, escolheu uma camada oculta de 64 neurônios e \(\alpha = 10^{-4}\). A arquitetura de duas camadas estava na grade e perdeu: neste volume de dados, profundidade extra não melhorou o F1 de treino. O F1 médio de validação foi 0,970 para a regressão logística, 0,965 para a versão com PCA e 0,973 para a MLP.
+
+No teste, a ordem se inverte de forma discreta. A regressão logística acerta 110 dos 114 exames (acurácia 0,965), com precisão 0,932, recall 0,976 e F1 0,954 na classe maligna. A AUC dessa classe é 0,996. A MLP e a logística com PCA empatam em acurácia 0,956, precisão 0,911, recall 0,976 e F1 0,943. As três AUC ficam acima de 0,994, então a ordenação dos exames por risco é boa nos três casos; a diferença está em poucos pontos em torno do limiar. A Tabela~\ref{tab:modelos} e a Figura~\ref{fig:comp} reúnem a comparação. As matrizes estão nas Figuras~\ref{fig:cm-lr} e~\ref{fig:cm-mlp}.
+
+\begin{table}[H]
+    \centering
+    \caption{Desempenho no teste, com limiar 0,50. Precisão, recall e F1 referem-se à classe maligna.}
+    \label{tab:modelos}
+    \begin{tabular}{lccccc}
+        \toprule
+        Modelo & Acurácia & Precisão & Recall & F1 & AUC \\
+        \midrule
+        Regressão logística & 0,965 & 0,932 & 0,976 & 0,954 & 0,996 \\
+        Logística + PCA 95\% & 0,956 & 0,911 & 0,976 & 0,943 & 0,995 \\
+        MLP (64) & 0,956 & 0,911 & 0,976 & 0,943 & 0,994 \\
+        K-Means (\(k=2\), alinhado) & 0,930 & 0,925 & 0,881 & 0,902 & -- \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.92\textwidth]{figuras/16_comparacao.png}
+    \caption{Precisão, recall e F1 da classe maligna no teste.}
+    \label{fig:comp}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.62\textwidth]{figuras/07_matriz_logistica.png}
+    \caption{Matriz de confusão da regressão logística no teste.}
+    \label{fig:cm-lr}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.62\textwidth]{figuras/08_matriz_mlp.png}
+    \caption{Matriz de confusão da MLP no teste.}
+    \label{fig:cm-mlp}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.72\textwidth]{figuras/09_roc.png}
+    \caption{Curvas ROC da classe maligna no teste. A ordenação dos exames é parecida nos três modelos; a diferença prática está no limiar.}
+    \label{fig:roc}
+\end{figure}
+
+O PCA que preserva 95\% da variância quase não muda o recall e custa um falso positivo a mais (4 contra 3). Dez componentes bastam para repetir, de perto, o modelo com 30 atributos. Isso confirma a redundância vista na correlação e mostra que a perda de informação do corte em 95\% é pequena para um classificador linear. Ao mesmo tempo, a logística sem PCA continua preferível: o ganho de interpretabilidade some quando os coeficientes passam a incidir sobre componentes anônimas, e o teste não melhorou.
+
+A MLP não superou o modelo linear. O F1 de validação era um pouco maior, e o de teste ficou um pouco menor. Com 455 exemplos de treino, essa inversão cabe na variação de uma amostra de 114 exames. Há também uma razão de fundo, já registrada pelos autores da base: as classes são quase linearmente separáveis \cite{uci}. Uma rede com dezenas de neurônios tem capacidade de sobra e poucos casos novos para mostrar vantagem. Entre os dois, a regressão logística é a escolha mais defensável para este problema, porque empata ou ganha no teste e ainda expõe os atributos que empurram a decisão.
+
+Os oito maiores coeficientes padronizados, reorientados para a classe maligna, são todos positivos (Figura~\ref{fig:coef}). Os de maior módulo são pior textura (0,581), piores pontos côncavos (0,520), pior raio (0,513), pior perímetro (0,465) e pior área (0,461). O modelo olha sobretudo para o núcleo mais atípico do exame, não para a média. Isso combina com a definição de ``pior'' valor na base e com a correlação exploratória. Os coeficientes de raio, perímetro e área não devem ser lidos como três efeitos biológicos independentes: são faces da mesma grandeza, o tamanho nuclear.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.82\textwidth]{figuras/15_coeficientes.png}
+    \caption{Coeficientes padronizados da regressão logística, na direção da classe maligna.}
+    \label{fig:coef}
+\end{figure}
+
+\subsection{Onde a regressão logística erra}
+
+No limiar 0,50 há um falso negativo e três falsos positivos. O falso negativo é o caso que mais importa. Nesse exame, o pior raio vale 16,57, o pior perímetro vale 110,3 e os piores pontos côncavos valem 0,138. A média dos 41 malignos corretamente reconhecidos é mais extrema: pior raio 21,94, pior perímetro 146,7 e piores pontos côncavos 0,181. A média dos benignos corretos fica do outro lado: pior raio 13,48, pior perímetro 87,7 e piores pontos côncavos 0,079. O caso perdido está no meio. Não é um maligno típico que o modelo ignorou; é um núcleo cuja morfologia se parece com a zona de sobreposição já vista nos boxplots e no PCA.
+
+Os três falsos positivos são o custo do recall alto. Com \texttt{class\_weight} balanceado e F1 do maligno como critério de busca, o modelo aceita alarmes a mais para não deixar o maligno passar. Numa punção já motivada por uma lesão suspeita, um alarme falso leva a revisão do patologista. Um falso negativo, se o sistema fosse usado sozinho, atrasaria o tratamento. Como o sistema não será usado sozinho, esses números servem para caracterizar o erro, não para estimar um risco assistencial.
+
+O limiar alternativo, escolhido no treino, ficou em 0,55. No teste ele mantém o mesmo falso negativo e reduz os falsos positivos de três para um (acurácia 0,982, precisão e recall do maligno iguais a 0,976). A melhora corresponde a dois exames. Num teste de 114 casos, dois exames mudam a terceira casa decimal e não autorizam concluir que 0,55 seja um limiar estável. A Figura~\ref{fig:limiar} mostra por que a escolha existe: recall e precisão se movem juntos nessa faixa, e o ponto de operação é uma decisão, não uma propriedade do exame.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.78\textwidth]{figuras/11_limiar.png}
+    \caption{Precisão e recall do maligno no treino, fora da amostra, conforme o limiar.}
+    \label{fig:limiar}
+\end{figure}
+
+\subsection{K-Means}
+
+A silhueta no treino é máxima em \(k = 2\), com valor 0,355, e cai para 0,143 em \(k = 8\) (Figura~\ref{fig:sil}). O número de grupos sugerido pela métrica coincide com o número de diagnósticos, o que é conveniente, mas 0,355 é uma separação apenas moderada. Há estrutura, e também sobreposição. A projeção do teste (Figura~\ref{fig:km}) mostra os dois grupos lado a lado, com a mesma faixa de mistura já vista na Figura~\ref{fig:pca}.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.72\textwidth]{figuras/12_silhouette.png}
+    \caption{Coeficiente de silhueta no treino para \(k\) de 2 a 8.}
+    \label{fig:sil}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.72\textwidth]{figuras/14_kmeans_pca.png}
+    \caption{Grupos encontrados pelo K-Means no teste, desenhados nas duas primeiras componentes principais.}
+    \label{fig:km}
+\end{figure}
+
+No teste, o ARI entre os grupos e o diagnóstico é 0,735 e a NMI é 0,619. Depois de nomear os grupos pela maioria do treino, a concordância é de 0,930, com recall de maligno igual a 0,881: 37 dos 42 malignos caem no grupo associado a essa classe, e 5 ficam de fora (Figura~\ref{fig:cm-km}). O modelo supervisionado havia deixado passar um. A diferença é esperada. O K-Means minimiza distância ao centróide e não tem como saber que um falso negativo custa mais do que um falso positivo. Ele enxerga que existem dois aglomerados grosseiramente alinhados ao diagnóstico, e falha justamente na fronteira em que o modelo linear ainda acerta.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.62\textwidth]{figuras/13_matriz_kmeans.png}
+    \caption{Matriz do K-Means no teste, depois de nomear cada grupo pela classe majoritária do treino.}
+    \label{fig:cm-km}
+\end{figure}
+
+Por isso o K-Means não substitui a regressão logística nesta tarefa. O papel dele no projeto é outro: mostrar que a separação não foi inventada pelo rótulo. Mesmo sem diagnóstico, a geometria dos atributos nucleares já forma dois grupos. O rótulo melhora a fronteira e permite calibrar o tipo de erro. Usar a acurácia alinhada do K-Means como se fosse a de um classificador supervisionado exageraria o que o algoritmo fez.
+
+\subsection{Síntese da comparação}
+
+Os três paradigmas concordam no essencial. Tamanho e irregularidade do núcleo organizam os exames; a classe maligna é minoria, porém bem marcada nos casos típicos; a dificuldade está na fronteira. A regressão logística é o melhor compromisso entre recall do maligno, número de falsos positivos e transparência. A MLP, mesmo com uma camada a mais disponível na busca, não justificou a perda de interpretabilidade. O K-Means confirma a existência de grupos e lembra que agrupamento sem custo de erro clínico deixa passar mais malignos.
+
+O pré-processamento teve dois efeitos claros. A padronização é obrigatória para o K-Means e torna os coeficientes comparáveis. O PCA de 95\% mostra que dez eixos carregam quase o mesmo poder linear que os trinta originais, com queda pequena no teste. A LDA, limitada a um eixo, é a melhor figura da separação supervisionada e uma má representação para treinar os outros modelos.
+
+Há limites que os números não vencem. O teste tem 42 malignos; um exame a mais ou a menos muda o recall em 2,4 pontos percentuais. A base é linearmente fácil, antiga e de um único centro. Nada disso estima sensibilidade num laboratório brasileiro, com outro microscópio, outro corante e outra população.
+
+\section{Análise ética e de impacto social}
+
+O protótipo classifica atributos já extraídos de uma punção. Ele não lê lâmina, não emite laudo e não foi validado em pacientes. Os resultados altos repetem um fato conhecido da literatura \cite{street1993,uci}. Apresentá-los como capacidade de diagnosticar câncer de mama no SUS, ou em qualquer serviço, seria uma extrapolação falsa. Um software com finalidade diagnóstica, para ser produto de saúde, precisaria do enquadramento de software como dispositivo médico, hoje tratado pela RDC nº 657/2022 da Anvisa, com evidência clínica e responsável técnico \cite{anvisa}. Este repositório não cumpre e não pretende cumprir essa condição.
+
+O erro não é simétrico. O falso negativo único do teste é um exame de morfologia intermediária. Se um número parecido ocorresse num uso real sem revisão humana, o dano seria o atraso de um câncer pouco evidente, exatamente o caso em que o apoio automatizado pareceria mais necessário. O falso positivo, neste fluxo, empurra o caso de volta para o patologista. Char, Shah e Magnus lembram que modelo assistivo em saúde exige definir quem decide, como o erro é monitorado e quando o sistema deve se calar \cite{char}. Aqui a resposta é direta: o sistema não decide.
+
+A base também não permite auditoria de equidade. Não há idade, raça, região ou serviço. Obermeyer e colegas mostraram que um algoritmo de saúde pode tratar grupos de forma desigual mesmo quando a raça não é uma variável de entrada, porque o rótulo usado no treino já embute acesso desigual ao cuidado \cite{obermeyer}. Sem atributos demográficos, este projeto não tem como afirmar que o modelo é justo, nem como localizar para quem ele falha. O que se pode afirmar é o viés de origem: punções digitalizadas em Wisconsin, há cerca de três décadas, com critérios e equipamentos daquela época. Núcleos de outras populações e de outros laboratórios não estão representados. A Organização Mundial da Saúde recomenda que sistemas de inteligência artificial em saúde sejam avaliados no contexto em que serão usados, com atenção a privacidade, responsabilidade e ao risco de ampliar desigualdades \cite{who}. Nenhuma dessas condições foi testada aqui.
+
+Privacidade, neste arquivo público, parece um problema menor porque o identificador do exame foi removido na versão do scikit-learn. Ainda assim, dado de saúde é dado pessoal sensível na Lei nº 13.709/2018 \cite{lgpd}. Um desdobramento que usasse laudos reais de um hospital precisaria de base legal, controle de acesso e um desenho em que o pesquisador não levasse a imagem para fora do serviço. O fato de a UCI publicar a base não autoriza tratar qualquer punção futura com o mesmo descuido.
+
+Há, por fim, um efeito social do próprio discurso. Um relatório que destaca acurácia de 96\% sem dizer que a base é fácil, pequena e estrangeira empurra o leitor leigo a confiar num número que não descreve o seu exame. A contribuição honesta deste trabalho é metodológica: comparar paradigmas, mostrar o caso de fronteira e recusar o uso clínico.
+
+\section{Conclusão e trabalhos futuros}
+
+O projeto cumpriu o ciclo pedido sobre um problema real de classificação de padrões morfológicos. A base não tem ausências, tem classes moderadamente desbalanceadas e tem redundância forte entre medidas de tamanho. PCA e LDA tornam essa geometria visível. A regressão logística com \(C = 0{,}1\), treino balanceado e limiar 0,50 foi o melhor modelo para apoiar a decisão, com recall de 0,976 na classe maligna e um único falso negativo, de morfologia intermediária. A MLP de 64 neurônios ficou logo atrás e não ganhou com uma segunda camada. O K-Means com \(k = 2\) recuperou os dois grupos, com silhueta 0,355 e recall de maligno 0,881 depois do alinhamento, e serviu como evidência de estrutura, não como classificador.
+
+Três extensões fariam sentido, e nenhuma cabe no uso clínico imediato. A primeira é repetir o protocolo em uma base brasileira, com idade e serviço registrados, para medir transporte e permitir uma auditoria mínima de equidade. A segunda é trocar o vetor pronto pela imagem da lâmina e comparar esta regressão com uma rede convolucional, deixando claro o que a engenharia de atributos de 1993 ainda resolve. A terceira é estimar incerteza do limiar com mais do que um corte de teste, por exemplo validação cruzada aninhada, porque dois exames mudaram a precisão quando o limiar passou de 0,50 para 0,55.
+
+\begin{thebibliography}{99}
+
+\bibitem{street1993}
+Street, W. N.; Wolberg, W. H.; Mangasarian, O. L.
+Nuclear feature extraction for breast tumor diagnosis.
+\textit{IS\&T/SPIE International Symposium on Electronic Imaging}, v. 1905, p. 861--870, 1993.
+
+\bibitem{mangasarian1995}
+Mangasarian, O. L.; Street, W. N.; Wolberg, W. H.
+Breast cancer diagnosis and prognosis via linear programming.
+\textit{Operations Research}, v. 43, n. 4, p. 570--577, 1995.
+
+\bibitem{uci}
+Wolberg, W.; Mangasarian, O.; Street, N.
+Breast Cancer Wisconsin (Diagnostic).
+UCI Machine Learning Repository, 1995. DOI: 10.24432/C5DW2B.
+
+\bibitem{faceli}
+Faceli, K.; Lorena, A. C.; Gama, J.; Carvalho, A. C. P. L. F.
+\textit{Inteligência artificial: uma abordagem de aprendizado de máquina}.
+2. ed. Rio de Janeiro: LTC, 2021.
+
+\bibitem{bishop}
+Bishop, C. M.
+\textit{Pattern recognition and machine learning}.
+New York: Springer, 2006.
+
+\bibitem{jolliffe}
+Jolliffe, I. T.; Cadima, J.
+Principal component analysis: a review and recent developments.
+\textit{Philosophical Transactions of the Royal Society A}, v. 374, 20160202, 2016.
+
+\bibitem{fisher}
+Fisher, R. A.
+The use of multiple measurements in taxonomic problems.
+\textit{Annals of Eugenics}, v. 7, n. 2, p. 179--188, 1936.
+
+\bibitem{hosmer}
+Hosmer, D. W.; Lemeshow, S.; Sturdivant, R. X.
+\textit{Applied logistic regression}.
+3. ed. Hoboken: Wiley, 2013.
+
+\bibitem{macqueen}
+MacQueen, J.
+Some methods for classification and analysis of multivariate observations.
+In: \textit{Proceedings of the 5th Berkeley Symposium on Mathematical Statistics and Probability}, 1967. p. 281--297.
+
+\bibitem{rousseeuw}
+Rousseeuw, P. J.
+Silhouettes: a graphical aid to the interpretation and validation of cluster analysis.
+\textit{Journal of Computational and Applied Mathematics}, v. 20, p. 53--65, 1987.
+
+\bibitem{rumelhart}
+Rumelhart, D. E.; Hinton, G. E.; Williams, R. J.
+Learning representations by back-propagating errors.
+\textit{Nature}, v. 323, p. 533--536, 1986.
+
+\bibitem{kohavi}
+Kohavi, R.
+A study of cross-validation and bootstrap for accuracy estimation and model selection.
+In: \textit{Proceedings of the 14th International Joint Conference on Artificial Intelligence}, 1995. p. 1137--1143.
+
+\bibitem{fawcett}
+Fawcett, T.
+An introduction to ROC analysis.
+\textit{Pattern Recognition Letters}, v. 27, n. 8, p. 861--874, 2006.
+
+\bibitem{pedregosa}
+Pedregosa, F. et al.
+Scikit-learn: machine learning in Python.
+\textit{Journal of Machine Learning Research}, v. 12, p. 2825--2830, 2011.
+
+\bibitem{inca}
+Instituto Nacional de Câncer.
+\textit{Estimativa 2026: incidência de câncer no Brasil}.
+Rio de Janeiro: INCA, 2026.
+
+\bibitem{char}
+Char, D. S.; Shah, N. H.; Magnus, D.
+Implementing machine learning in health care --- addressing ethical challenges.
+\textit{JAMA}, v. 320, n. 11, p. 1109--1110, 2018.
+
+\bibitem{obermeyer}
+Obermeyer, Z.; Powers, B.; Vogeli, C.; Mullainathan, S.
+Dissecting racial bias in an algorithm used to manage the health of populations.
+\textit{Science}, v. 366, n. 6464, p. 447--453, 2019.
+
+\bibitem{who}
+World Health Organization.
+\textit{Ethics and governance of artificial intelligence for health}.
+Geneva: WHO, 2021.
+
+\bibitem{anvisa}
+Agência Nacional de Vigilância Sanitária.
+Resolução de Diretoria Colegiada RDC nº 657, de 24 de março de 2022.
+Dispõe sobre a regularização de software como dispositivo médico.
+
+\bibitem{lgpd}
+Brasil.
+Lei nº 13.709, de 14 de agosto de 2018.
+Lei Geral de Proteção de Dados Pessoais.
+
+\end{thebibliography}
+
+\end{document}

@@ -1,0 +1,5 @@
+modelo,acuracia,precisao_maligno,recall_maligno,f1_maligno
+Regressão logística,0.9649,0.9318,0.9762,0.9535
+Logística + PCA 95%,0.9561,0.9111,0.9762,0.9425
+MLP,0.9561,0.9111,0.9762,0.9425
+"K-Means (k=2, alinhado)",0.9298,0.925,0.881,0.9024

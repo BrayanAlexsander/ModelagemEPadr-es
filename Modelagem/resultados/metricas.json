@@ -1,0 +1,354 @@
+{
+  "dataset": "Breast Cancer Wisconsin (Diagnostic)",
+  "origem": "UCI / scikit-learn load_breast_cancer",
+  "exploracao": {
+    "n_amostras": 569,
+    "n_atributos": 30,
+    "valores_ausentes": 0,
+    "malignos": 212,
+    "benignos": 357,
+    "proporcao_maligno": 0.3726,
+    "correlacao_com_maligno": {
+      "piores pontos côncavos": 0.794,
+      "pior perímetro": 0.783,
+      "pontos côncavos médios": 0.777,
+      "pior raio": 0.776,
+      "perímetro médio": 0.743,
+      "pior área": 0.734,
+      "raio médio": 0.73,
+      "área média": 0.709
+    },
+    "pares_correlacao_acima_095": [
+      {
+        "a": "raio médio",
+        "b": "perímetro médio",
+        "correlacao": 0.998
+      },
+      {
+        "a": "raio médio",
+        "b": "área média",
+        "correlacao": 0.987
+      },
+      {
+        "a": "raio médio",
+        "b": "pior raio",
+        "correlacao": 0.97
+      },
+      {
+        "a": "raio médio",
+        "b": "pior perímetro",
+        "correlacao": 0.965
+      },
+      {
+        "a": "perímetro médio",
+        "b": "área média",
+        "correlacao": 0.987
+      },
+      {
+        "a": "perímetro médio",
+        "b": "pior raio",
+        "correlacao": 0.969
+      },
+      {
+        "a": "perímetro médio",
+        "b": "pior perímetro",
+        "correlacao": 0.97
+      },
+      {
+        "a": "área média",
+        "b": "pior raio",
+        "correlacao": 0.963
+      },
+      {
+        "a": "área média",
+        "b": "pior perímetro",
+        "correlacao": 0.959
+      },
+      {
+        "a": "área média",
+        "b": "pior área",
+        "correlacao": 0.959
+      },
+      {
+        "a": "erro do raio",
+        "b": "erro do perímetro",
+        "correlacao": 0.973
+      },
+      {
+        "a": "erro do raio",
+        "b": "erro da área",
+        "correlacao": 0.952
+      },
+      {
+        "a": "pior raio",
+        "b": "pior perímetro",
+        "correlacao": 0.994
+      },
+      {
+        "a": "pior raio",
+        "b": "pior área",
+        "correlacao": 0.984
+      },
+      {
+        "a": "pior perímetro",
+        "b": "pior área",
+        "correlacao": 0.978
+      }
+    ]
+  },
+  "modelagem": {
+    "divisao": {
+      "treino": 455,
+      "teste": 114,
+      "malignos_treino": 170,
+      "benignos_treino": 285,
+      "malignos_teste": 42,
+      "benignos_teste": 72,
+      "proporcao_teste": 0.2,
+      "estratificado": true,
+      "semente": 42
+    },
+    "reducao": {
+      "pca_componentes_para_95": 10,
+      "pca_variancia_2_componentes": 0.6336,
+      "pca_variancia_pc1": 0.4441,
+      "pca_variancia_pc2": 0.1894,
+      "lda_variancia_explicada": 1.0,
+      "variancia_acumulada": [
+        0.4441,
+        0.6336,
+        0.729,
+        0.7963,
+        0.8514,
+        0.8908,
+        0.9126,
+        0.9284,
+        0.9412,
+        0.9527,
+        0.9619,
+        0.9704,
+        0.9784,
+        0.9837,
+        0.9868
+      ]
+    },
+    "modelos": {
+      "regressao_logistica": {
+        "acuracia": 0.9649,
+        "precisao_maligno": 0.9318,
+        "recall_maligno": 0.9762,
+        "f1_maligno": 0.9535,
+        "auc_maligno": 0.9957,
+        "matriz_confusao": [
+          [
+            41,
+            1
+          ],
+          [
+            3,
+            69
+          ]
+        ],
+        "melhores_parametros": {
+          "C": 0.1
+        },
+        "f1_maligno_cv": 0.9703
+      },
+      "regressao_logistica_pca": {
+        "acuracia": 0.9561,
+        "precisao_maligno": 0.9111,
+        "recall_maligno": 0.9762,
+        "f1_maligno": 0.9425,
+        "auc_maligno": 0.9954,
+        "matriz_confusao": [
+          [
+            41,
+            1
+          ],
+          [
+            4,
+            68
+          ]
+        ],
+        "melhores_parametros": {
+          "C": 0.1
+        },
+        "f1_maligno_cv": 0.9647
+      },
+      "mlp": {
+        "acuracia": 0.9561,
+        "precisao_maligno": 0.9111,
+        "recall_maligno": 0.9762,
+        "f1_maligno": 0.9425,
+        "auc_maligno": 0.9937,
+        "matriz_confusao": [
+          [
+            41,
+            1
+          ],
+          [
+            4,
+            68
+          ]
+        ],
+        "melhores_parametros": {
+          "alpha": 0.0001,
+          "hidden_layer_sizes": [
+            64
+          ]
+        },
+        "f1_maligno_cv": 0.9733
+      }
+    },
+    "limiar_logistica": {
+      "limiar": 0.55,
+      "regra": "maior precisão entre limiares com recall maligno >= 95% no treino (OOF)",
+      "recall_oof": 0.9588,
+      "precisao_oof": 0.9879,
+      "f1_oof": 0.9731,
+      "teste": {
+        "acuracia": 0.9825,
+        "precisao_maligno": 0.9762,
+        "recall_maligno": 0.9762,
+        "f1_maligno": 0.9762,
+        "auc_maligno": 0.9957,
+        "matriz_confusao": [
+          [
+            41,
+            1
+          ],
+          [
+            1,
+            71
+          ]
+        ]
+      }
+    },
+    "kmeans": {
+      "k_operacional": 2,
+      "silhouette_treino_k2": 0.3548,
+      "k_maior_silhouette": {
+        "k": 2,
+        "silhouette": 0.3548,
+        "inercia": 9162.23
+      },
+      "silhouette_por_k": [
+        {
+          "k": 2,
+          "silhouette": 0.3548,
+          "inercia": 9162.23
+        },
+        {
+          "k": 3,
+          "silhouette": 0.3312,
+          "inercia": 7958.03
+        },
+        {
+          "k": 4,
+          "silhouette": 0.2787,
+          "inercia": 7286.91
+        },
+        {
+          "k": 5,
+          "silhouette": 0.1538,
+          "inercia": 6736.86
+        },
+        {
+          "k": 6,
+          "silhouette": 0.163,
+          "inercia": 6216.57
+        },
+        {
+          "k": 7,
+          "silhouette": 0.1639,
+          "inercia": 5870.36
+        },
+        {
+          "k": 8,
+          "silhouette": 0.1423,
+          "inercia": 5616.21
+        }
+      ],
+      "ari_teste": 0.7354,
+      "nmi_teste": 0.6188,
+      "mapa_grupo_para_classe_aprendido_no_treino": {
+        "0": "benigno",
+        "1": "maligno"
+      },
+      "concordancia_teste_apos_alinhamento": {
+        "modelo": "K-Means (k=2, alinhado)",
+        "acuracia": 0.9298,
+        "precisao_maligno": 0.925,
+        "recall_maligno": 0.881,
+        "f1_maligno": 0.9024
+      }
+    },
+    "coeficientes_logistica": [
+      {
+        "atributo": "pior textura",
+        "coeficiente_para_maligno": 0.581
+      },
+      {
+        "atributo": "piores pontos côncavos",
+        "coeficiente_para_maligno": 0.52
+      },
+      {
+        "atributo": "pior raio",
+        "coeficiente_para_maligno": 0.513
+      },
+      {
+        "atributo": "pior perímetro",
+        "coeficiente_para_maligno": 0.465
+      },
+      {
+        "atributo": "pior área",
+        "coeficiente_para_maligno": 0.461
+      },
+      {
+        "atributo": "erro do raio",
+        "coeficiente_para_maligno": 0.458
+      },
+      {
+        "atributo": "textura média",
+        "coeficiente_para_maligno": 0.437
+      },
+      {
+        "atributo": "pior simetria",
+        "coeficiente_para_maligno": 0.413
+      },
+      {
+        "atributo": "pontos côncavos médios",
+        "coeficiente_para_maligno": 0.409
+      },
+      {
+        "atributo": "raio médio",
+        "coeficiente_para_maligno": 0.395
+      }
+    ],
+    "erros_logistica_limiar_050": {
+      "falso_negativo": {
+        "n": 1,
+        "piores pontos côncavos": 0.138,
+        "pior raio": 16.57,
+        "pontos côncavos médios": 0.051,
+        "pior perímetro": 110.3
+      },
+      "maligno_correto": {
+        "n": 41,
+        "piores pontos côncavos": 0.181,
+        "pior raio": 21.942,
+        "pontos côncavos médios": 0.09,
+        "pior perímetro": 146.74
+      },
+      "benigno_correto": {
+        "n": 69,
+        "piores pontos côncavos": 0.079,
+        "pior raio": 13.475,
+        "pontos côncavos médios": 0.028,
+        "pior perímetro": 87.691
+      },
+      "n_falsos_negativos": 1,
+      "n_falsos_positivos": 3
+    }
+  }
+}
